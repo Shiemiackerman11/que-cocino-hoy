@@ -13,30 +13,6 @@ import { CLIENT_URL, TOKEN_VERIFICACION_HORAS, ADMIN_REGISTRATION_KEY } from '..
 
 const HASH_FALSO = bcrypt.hashSync('contraseña-de-relleno', 10);
 
-// ─── Helpers de cookie ───────────────────────────────────────────────────────
-
-const COOKIE_OPTS = {
-    httpOnly: true,
-    sameSite: 'strict',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-};
-
-// Usuario  → cookie "token"   (12 h)
-// Admin    → cookie "admin_token"  (12 h)
-function setCookie(res, rol, token) {
-    const nombre = rol === 'admin' ? 'admin_token' : 'token';
-    res.cookie(nombre, token, {
-        ...COOKIE_OPTS,
-        maxAge: 12 * 60 * 60 * 1000, // 12 horas en ms
-    });
-}
-
-function clearCookie(res, rol) {
-    const nombre = rol === 'admin' ? 'admin_token' : 'token';
-    res.clearCookie(nombre, { ...COOKIE_OPTS });
-}
-
 // ─── Helpers internos ────────────────────────────────────────────────────────
 
 const rolDesdeTipo = (tipo) => {
@@ -62,7 +38,6 @@ async function crearTokenVerificacion(client, rol, idCuenta) {
     return token;
 }
 
-// El enlace se muestra en la terminal para completar la verificación local.
 function mostrarEnlaceVerificacion(rol, cuenta, token) {
     const enlace = `${CLIENT_URL}/verificar-correo?tipo=${rol}&token=${token}`;
     imprimirEnlaceVerificacion({ correo: cuenta.correo, enlace });
@@ -236,10 +211,13 @@ const iniciarSesion = (rol) => async (req, res) => {
 
     const { password_hash, ...publico } = cuenta;
     const token = signToken({ sub: cuenta.id, rol });
+    
+    // Usamos las variables de entorno centralizadas
     res.cookie(JWT_COOKIE_NAME, token, {
         ...JWT_COOKIE_OPTIONS,
         maxAge: JWT_EXPIRES_IN_SEGUNDOS * 1000,
     });
+    
     res.json({
         mensaje: 'Sesión iniciada correctamente',
         rol,
@@ -253,25 +231,28 @@ export const loginAdmin = iniciarSesion('admin');
 // ─── Logout ──────────────────────────────────────────────────────────────────
 
 export const logoutUsuario = (req, res) => {
-    clearCookie(res, 'usuario');
+    res.clearCookie(JWT_COOKIE_NAME, JWT_COOKIE_OPTIONS);
     res.json({ mensaje: 'Sesión cerrada' });
 };
 
 export const logoutAdmin = (req, res) => {
-    clearCookie(res, 'admin');
+    res.clearCookie(JWT_COOKIE_NAME, JWT_COOKIE_OPTIONS);
     res.json({ mensaje: 'Sesión de administrador cerrada' });
 };
 
 // ─── Verificar sesión activa ──────────────────────────────────────────────────
-// El front puede llamar esto al cargar para saber si hay sesión vigente
 
-export const verificarSesion = (rol) => async (req, res) => {
-    const { tabla, id } = ROLES[rol];
+export const verificarSesion = (rolEsperado) => async (req, res) => {
+    if (req.auth.rol !== rolEsperado) {
+        throw new HttpError(403, 'No tienes permiso para acceder a esta sesión');
+    }
+    
+    const { tabla, id } = ROLES[req.auth.rol];
     const { rows } = await pool.query(
         `SELECT ${id} AS id, nom_pla, prim_ap, correo, estado_cuenta
            FROM ${tabla} WHERE ${id} = $1`,
         [req.auth.id]
     );
     if (!rows[0]) throw new HttpError(404, 'Cuenta no encontrada');
-    res.json({ rol, cuenta: rows[0] });
+    res.json({ rol: req.auth.rol, cuenta: rows[0] });
 };

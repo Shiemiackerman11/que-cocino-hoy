@@ -1,5 +1,4 @@
 import express from 'express';
-import { JWT_COOKIE_NAME, JWT_COOKIE_OPTIONS } from '../config/env.js';
 import {
     registrarUsuario, registrarAdmin,
     loginUsuario, loginAdmin,
@@ -23,15 +22,11 @@ router.post('/admin/login', loginAdmin);
 router.post('/logout', logoutUsuario);
 router.post('/admin/logout', logoutAdmin);
 
-// Verificar sesión activa (el front llama esto al cargar la app)
+// Verificar sesión activa
 router.get('/sesion', verifyToken, verificarSesion('usuario'));
 router.get('/admin/sesion', verifyToken, requireRole('admin'), verificarSesion('admin'));
 
 // Verificación de correo
-router.post('/logout', (_req, res) => {
-    res.clearCookie(JWT_COOKIE_NAME, JWT_COOKIE_OPTIONS);
-    res.json({ ok: true });
-});
 router.post('/verificar-correo', verificarCorreo);
 router.post('/reenviar-verificacion', reenviarVerificacion);
 

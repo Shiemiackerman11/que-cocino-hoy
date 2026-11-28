@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import SimpleHeader from '../components/SimpleHeader';
 import { agregarFavorito, obtenerReceta, quitarFavorito } from '../services/recetasService';
-import { cerrarSesion, obtenerToken } from '../services/authService';
+import { cerrarSesion, obtenerUsuario } from '../services/authService';
 import { generarRecetaPdf } from '../utils/generarRecetaPdf';
 import { formatearTiempo } from '../utils/texto';
 import '../styles/DetalleReceta.css';
@@ -51,7 +51,7 @@ export default function DetalleReceta() {
 
   // Guardar o quitar de favoritos (requiere sesión). La calificación con estrellas sigue siendo local.
   const alternarFavorito = async () => {
-    if (!obtenerToken()) {
+    if (!obtenerUsuario()) { // <-- Cambiado aquí
       navigate('/login');
       return;
     }

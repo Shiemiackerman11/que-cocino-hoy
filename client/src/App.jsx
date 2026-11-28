@@ -1,4 +1,3 @@
-// client/src/App.jsx
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 
@@ -29,20 +28,35 @@ function ScrollArriba() {
 }
 
 export default function App() {
-  return (
-    <BrowserRouter>
-      <ScrollArriba />
-      <Routes>
-        <Route path="/" element={<Inicio />} />
-        <Route path="/categoria/:id" element={<Categoria />} />
-        <Route path="/receta/:id" element={<DetalleReceta />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/registro" element={<Register />} />
-        <Route path="/perfil" element={<PerfilUsuario />} />
-        <Route path="/revisar-correo" element={<RevisarCorreo />} />
-        <Route path="/verificar-correo" element={<RevisarCorreo />} />
-        <Route path="*" element={<NoEncontrada />} />
-      </Routes>
-    </BrowserRouter>
-  );
+    return (
+        <BrowserRouter>
+            <ScrollArriba />
+            <Routes>
+                {/* Rutas Públicas y de Usuario */}
+                <Route path="/" element={<Inicio />} />
+                <Route path="/categoria/:id" element={<Categoria />} />
+                <Route path="/receta/:id" element={<DetalleReceta />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/registro" element={<Register />} />
+                <Route path="/perfil" element={<PerfilUsuario />} />
+                <Route path="/revisar-correo" element={<RevisarCorreo />} />
+                <Route path="/verificar-correo" element={<RevisarCorreo />} />
+
+                {/* Rutas de Administrador */}
+                <Route path="/admin/login" element={<AdminLogin />} />
+                <Route path="/admin" element={
+                    <AdminGuard>
+                        <AdminLayout />
+                    </AdminGuard>
+                }>
+                    {/* El index renderiza el Dashboard */}
+                    <Route index element={<AdminDashboard />} />
+                    <Route path="aprobaciones" element={<AdminAprobaciones />} />
+                    {/* Aquí puedes añadir más rutas internas del admin */}
+                </Route>
+
+                <Route path="*" element={<NoEncontrada />} />
+            </Routes>
+        </BrowserRouter>
+    );
 }

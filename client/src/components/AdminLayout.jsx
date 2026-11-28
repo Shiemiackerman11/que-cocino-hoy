@@ -1,4 +1,3 @@
-// client/src/components/AdminLayout.jsx
 import { useNavigate } from 'react-router-dom';
 import { Outlet } from 'react-router-dom';
 import AdminSidebar from './AdminSidebar';
@@ -14,7 +13,7 @@ export default function AdminLayout() {
     };
 
     return (
-        <div style={{ display: 'flex', minHeight: '100vh' }}>
+        <div className="admin-wrapper">
             <AdminSidebar />
             <main className="main-admin">
                 <div className="top-bar">
@@ -44,14 +43,6 @@ export default function AdminLayout() {
                 </div>
                 <Outlet />
             </main>
-            return (
-    <div className="admin-wrapper">
-        <AdminSidebar />
-        <main className="main-admin">
-            ...
-        </main>
-    </div>
-);
         </div>
     );
 }

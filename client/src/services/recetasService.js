@@ -1,15 +1,4 @@
-// client/src/services/recetasService.js
-// Las recetas vienen de Spoonacular a través de nuestro servidor Express:
-// la API key nunca llega al navegador. Endpoints usados:
-//   GET    /api/spoonacular/categorias
-//   GET    /api/spoonacular/categorias/:id
-//   GET    /api/spoonacular/recetas?q=&ingredientes=&categoria=&pagina=&limite=
-//   GET    /api/spoonacular/recetas/:id
-//   GET    /api/favoritos          (requiere sesión)
-//   POST   /api/favoritos          (requiere sesión)
-//   DELETE /api/favoritos/:id      (requiere sesión)
 import { API_URL } from './config';
-import { obtenerToken } from './authService';
 
 export class ErrorApi extends Error {
   constructor(mensaje, status = 0, codigo) {
@@ -19,10 +8,7 @@ export class ErrorApi extends Error {
   }
 }
 
-async function pedir(ruta, { metodo = 'GET', cuerpo, requiereSesion = false, signal } = {}) {
-  const token = obtenerToken();
-  if (requiereSesion && !token) throw new ErrorApi('Inicia sesión para continuar.', 401);
-
+async function pedir(ruta, { metodo = 'GET', cuerpo, signal } = {}) {
   let respuesta;
   try {
     respuesta = await fetch(`${API_URL}${ruta}`, {
@@ -30,8 +16,8 @@ async function pedir(ruta, { metodo = 'GET', cuerpo, requiereSesion = false, sig
       signal,
       headers: {
         ...(cuerpo ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
+      credentials: 'include', // El navegador adjunta la cookie HttpOnly
       body: cuerpo ? JSON.stringify(cuerpo) : undefined,
     });
   } catch (error) {
@@ -58,13 +44,9 @@ const consulta = (parametros) => {
   return params.toString();
 };
 
-// ---------- Categorías ----------
 export const obtenerCategorias = () => pedir('/spoonacular/categorias');
-
 export const obtenerCategoria = (id) => pedir(`/spoonacular/categorias/${encodeURIComponent(id)}`);
 
-// ---------- Recetas ----------
-// Devuelve { datos: [...], paginacion: { pagina, limite, total, total_paginas } }
 export function buscarRecetas({ q, ingredientes = [], categoria, pagina = 1, limite = 12, signal } = {}) {
   const parametros = consulta({
     q,
@@ -79,15 +61,10 @@ export function buscarRecetas({ q, ingredientes = [], categoria, pagina = 1, lim
 export const obtenerRecetasPorCategoria = (categoriaId, opciones = {}) =>
   buscarRecetas({ ...opciones, categoria: categoriaId });
 
-// Si hay sesión, la respuesta incluye `favorita`.
 export const obtenerReceta = (id) => pedir(`/spoonacular/recetas/${encodeURIComponent(id)}`);
 
-// ---------- Favoritos ----------
-// Devuelve { total, datos: [...] }
-export const obtenerFavoritos = () => pedir('/favoritos', { requiereSesion: true });
-
+export const obtenerFavoritos = () => pedir('/favoritos');
 export const agregarFavorito = (id) =>
-  pedir('/favoritos', { metodo: 'POST', cuerpo: { spoonacular_id: Number(id) }, requiereSesion: true });
-
+  pedir('/favoritos', { metodo: 'POST', cuerpo: { spoonacular_id: Number(id) } });
 export const quitarFavorito = (id) =>
-  pedir(`/favoritos/${encodeURIComponent(id)}`, { metodo: 'DELETE', requiereSesion: true });
+  pedir(`/favoritos/${encodeURIComponent(id)}`, { metodo: 'DELETE' });

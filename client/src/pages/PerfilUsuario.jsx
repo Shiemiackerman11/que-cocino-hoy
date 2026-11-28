@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import RecipeCard from '../components/RecipeCard';
-import { obtenerUsuario, obtenerToken, cerrarSesion } from '../services/authService';
+import { obtenerUsuario, cerrarSesion } from '../services/authService';
 import { obtenerFavoritos, quitarFavorito } from '../services/recetasService';
 import '../styles/PerfilUsuario.css';
 
@@ -72,9 +72,9 @@ export default function PerfilUsuario() {
 
   // Carga de favoritos reales
   useEffect(() => {
-    if (!obtenerToken()) {
-      setEstadoFavoritos('sinsesion');
-      return undefined;
+    if (!obtenerUsuario()) {
+        setEstadoFavoritos('sinsesion');
+        return undefined;
     }
 
     let activo = true;

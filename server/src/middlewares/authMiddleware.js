@@ -2,12 +2,13 @@ import { pool } from '../../db.js';
 import { verifyJwt } from '../utils/jwt.js';
 import { ROLES, esRol } from '../utils/roles.js';
 import { HttpError } from '../utils/httpError.js';
+import { JWT_COOKIE_NAME } from '../config/env.js'; // Importamos el nombre centralizado
 
 async function autenticar(req) {
-    // 1. Intentar leer desde cookie HttpOnly
-    let token = req.cookies?.token || req.cookies?.admin_token;
+    // 1. Leer desde cookie HttpOnly usando el nombre correcto
+    let token = req.cookies?.[JWT_COOKIE_NAME];
 
-    // 2. Si no hay cookie, intentar desde header Authorization (para Postman/API)
+    // 2. Fallback para pruebas con Postman/API
     if (!token) {
         const [esquema, tokenHeader] = (req.headers.authorization || '').split(' ');
         if (esquema === 'Bearer' && tokenHeader) token = tokenHeader;
@@ -25,6 +26,7 @@ async function autenticar(req) {
         `SELECT estado_cuenta FROM ${tabla} WHERE ${id} = $1`,
         [payload.sub]
     );
+    
     if (!rows[0] || rows[0].estado_cuenta !== 'ACTIVO') {
         throw new HttpError(403, 'Tu cuenta no está activa');
     }
@@ -33,12 +35,17 @@ async function autenticar(req) {
 }
 
 export const verifyToken = async (req, res, next) => {
-    req.auth = await autenticar(req);
-    next();
+    try {
+        req.auth = await autenticar(req);
+        next();
+    } catch (error) {
+        next(error);
+    }
 };
 
 export const authOpcional = async (req, res, next) => {
-    if (leerCookie(req.headers.cookie, 'qch_token')) {
+    // Verificamos si existe la cookie centralizada
+    if (req.cookies?.[JWT_COOKIE_NAME]) {
         try {
             req.auth = await autenticar(req);
         } catch (error) {
@@ -50,18 +57,7 @@ export const authOpcional = async (req, res, next) => {
 
 export const requireRole = (...roles) => (req, res, next) => {
     if (!req.auth || !roles.includes(req.auth.rol)) {
-        throw new HttpError(403, 'No tienes permiso para realizar esta acción');
+        return next(new HttpError(403, 'No tienes permiso para realizar esta acción'));
     }
     next();
 };
-
-function leerCookie(header, nombre) {
-    if (!header) return null;
-    for (const parte of header.split(';')) {
-        const separador = parte.indexOf('=');
-        if (separador < 0 || parte.slice(0, separador).trim() !== nombre) continue;
-        try { return decodeURIComponent(parte.slice(separador + 1).trim()); }
-        catch { return null; }
-    }
-    return null;
-}
