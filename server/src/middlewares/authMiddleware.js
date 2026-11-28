@@ -38,7 +38,7 @@ export const verifyToken = async (req, res, next) => {
 };
 
 export const authOpcional = async (req, res, next) => {
-    if (req.headers.authorization || req.cookies?.token || req.cookies?.admin_token) {
+    if (leerCookie(req.headers.cookie, 'qch_token')) {
         try {
             req.auth = await autenticar(req);
         } catch (error) {
@@ -54,3 +54,14 @@ export const requireRole = (...roles) => (req, res, next) => {
     }
     next();
 };
+
+function leerCookie(header, nombre) {
+    if (!header) return null;
+    for (const parte of header.split(';')) {
+        const separador = parte.indexOf('=');
+        if (separador < 0 || parte.slice(0, separador).trim() !== nombre) continue;
+        try { return decodeURIComponent(parte.slice(separador + 1).trim()); }
+        catch { return null; }
+    }
+    return null;
+}

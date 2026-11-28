@@ -130,8 +130,8 @@ export default function PerfilUsuario() {
     }
   };
 
-  const handleLogout = () => {
-    cerrarSesion();
+  const handleLogout = async () => {
+    await cerrarSesion();
     navigate('/');
   };
 
@@ -503,4 +503,5 @@ export default function PerfilUsuario() {
       </div>
     </div>
   );
-}
+}
+

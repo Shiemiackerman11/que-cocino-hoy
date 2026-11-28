@@ -13,10 +13,7 @@ if (!JWT_SECRET || JWT_SECRET.length < 16) {
 export const JWT_EXPIRES_IN_SEGUNDOS = numero(process.env.JWT_EXPIRES_IN_HORAS, 12) * 3600;
 export const TOKEN_VERIFICACION_HORAS = numero(process.env.TOKEN_VERIFICACION_HORAS, 24);
 export const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
-
-// Si está vacía, el registro de administradores queda deshabilitado.
 export const ADMIN_REGISTRATION_KEY = process.env.ADMIN_REGISTRATION_KEY || '';
-
 export const SMTP = {
     host: process.env.SMTP_HOST,
     port: numero(process.env.SMTP_PORT, 587),
@@ -32,3 +29,10 @@ export const SPOONACULAR_BASE_URL = process.env.SPOONACULAR_BASE_URL || 'https:/
 // El plan gratuito limita cuánto tiempo se puede guardar en caché la información de Spoonacular
 // (consulta los términos de tu plan antes de subir este valor).
 export const SPOONACULAR_CACHE_MINUTOS = numero(process.env.SPOONACULAR_CACHE_MINUTOS, 60);
+export const JWT_COOKIE_NAME = 'qch_token';
+export const JWT_COOKIE_OPTIONS = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+};
