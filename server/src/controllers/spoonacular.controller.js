@@ -82,12 +82,27 @@ export const obtenerReceta = async (req, res) => {
     const receta = aRecetaDetalle(await obtenerRecetaSpoonacular(id));
 
     receta.favorita = false;
+    receta.mi_puntuacion = null;
+
     if (req.auth?.rol === 'usuario') {
-        const { rowCount } = await pool.query(
+        const idUsuario = req.auth.id;
+
+        // 1. Verificar si es favorita
+        const resFavorito = await pool.query(
             'SELECT 1 FROM favorito_api WHERE id_usuario = $1 AND spoonacular_id = $2',
-            [req.auth.id, id]
+            [idUsuario, id]
         );
-        receta.favorita = rowCount > 0;
+        receta.favorita = resFavorito.rowCount > 0;
+
+        // 2. Verificar si ya le dio estrellas (usando la tabla externa que creamos)
+        const resPuntuacion = await pool.query(
+            'SELECT valor FROM puntuacion_externa WHERE id_usuario = $1 AND receta_id = $2',
+            [idUsuario, id]
+        );
+        if (resPuntuacion.rows[0]) {
+            receta.mi_puntuacion = resPuntuacion.rows[0].valor;
+        }
     }
+
     res.json(receta);
 };

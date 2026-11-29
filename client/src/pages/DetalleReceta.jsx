@@ -1,8 +1,14 @@
-// client/src/pages/DetalleReceta.jsx  (ruta /receta/:id)
+// client/src/pages/DetalleReceta.jsx
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import SimpleHeader from '../components/SimpleHeader';
-import { agregarFavorito, obtenerReceta, quitarFavorito } from '../services/recetasService';
+import { 
+  agregarFavorito, 
+  obtenerReceta, 
+  quitarFavorito, 
+  puntuarReceta, 
+  eliminarPuntuacion 
+} from '../services/recetasService';
 import { cerrarSesion, obtenerUsuario } from '../services/authService';
 import { generarRecetaPdf } from '../utils/generarRecetaPdf';
 import { formatearTiempo } from '../utils/texto';
@@ -35,6 +41,8 @@ export default function DetalleReceta() {
         if (!activo) return;
         setReceta(datos);
         setFavorita(Boolean(datos.favorita));
+        // Si el backend devuelve la puntuación del usuario, la seteamos aquí
+        if (datos.mi_puntuacion) setPuntos(datos.mi_puntuacion);
         document.title = `${datos.titulo} - Qué cocino hoy`;
         setEstado('listo');
       })
@@ -49,9 +57,8 @@ export default function DetalleReceta() {
     };
   }, [id]);
 
-  // Guardar o quitar de favoritos (requiere sesión). La calificación con estrellas sigue siendo local.
   const alternarFavorito = async () => {
-    if (!obtenerUsuario()) { // <-- Cambiado aquí
+    if (!obtenerUsuario()) {
       navigate('/login');
       return;
     }
@@ -70,6 +77,24 @@ export default function DetalleReceta() {
       setErrorFavorito(err.message);
     } finally {
       setGuardandoFavorito(false);
+    }
+  };
+
+  const manejarPuntuacion = async (n) => {
+    if (!obtenerUsuario()) {
+      navigate('/login');
+      return;
+    }
+    try {
+      if (puntos === n) {
+        await eliminarPuntuacion(receta.id);
+        setPuntos(0);
+      } else {
+        await puntuarReceta(receta.id, n);
+        setPuntos(n);
+      }
+    } catch (err) {
+      alert("Error al calificar: " + err.message);
     }
   };
 
@@ -160,7 +185,7 @@ export default function DetalleReceta() {
                     onMouseEnter={() => setPuntosHover(n)}
                     onFocus={() => setPuntosHover(n)}
                     onBlur={() => setPuntosHover(0)}
-                    onClick={() => setPuntos(n)}
+                    onClick={() => manejarPuntuacion(n)}
                   >
                     ★
                   </button>

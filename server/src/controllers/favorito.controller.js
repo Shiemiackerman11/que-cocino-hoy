@@ -5,7 +5,6 @@ import {
     aRecetaLista, obtenerRecetaSpoonacular, obtenerRecetasSpoonacular,
 } from '../services/spoonacular.service.js';
 
-// informationBulk acepta hasta 100 ids por consulta.
 const MAX_FAVORITOS_LISTADOS = 100;
 
 const contarFavoritos = async (idUsuario) => {
@@ -16,7 +15,6 @@ const contarFavoritos = async (idUsuario) => {
     return rows[0].total;
 };
 
-// GET /api/favoritos  ->  { total, datos: [...] }
 export const listarFavoritos = async (req, res) => {
     const [lista, total] = await Promise.all([
         pool.query(
@@ -30,8 +28,6 @@ export const listarFavoritos = async (req, res) => {
         contarFavoritos(req.auth.id),
     ]);
 
-    // Se completan categoría y tiempo con Spoonacular. Si no está disponible, se muestran
-    // los datos guardados en la BD (título e imagen) para que la lista nunca quede vacía.
     let detalles = new Map();
     if (lista.rows.length) {
         try {
@@ -59,8 +55,6 @@ export const listarFavoritos = async (req, res) => {
     res.json({ total, datos });
 };
 
-// POST /api/favoritos  { spoonacular_id }
-// El título y la imagen se toman de Spoonacular, no del cliente.
 export const agregarFavorito = async (req, res) => {
     const idReceta = validarId((req.body ?? {}).spoonacular_id, 'El id de la receta');
     const receta = await obtenerRecetaSpoonacular(idReceta);
@@ -75,7 +69,6 @@ export const agregarFavorito = async (req, res) => {
     res.status(201).json({ favorita: true, total: await contarFavoritos(req.auth.id) });
 };
 
-// DELETE /api/favoritos/:id  (si ya no estaba, también responde bien)
 export const quitarFavorito = async (req, res) => {
     const idReceta = validarId(req.params.id, 'El id de la receta');
     await pool.query(

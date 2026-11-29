@@ -3,67 +3,66 @@ import { HttpError } from '../utils/httpError.js';
 import { conTransaccion } from '../utils/transaccion.js';
 import { validarId } from '../utils/validators.js';
 
-// receta.puntaje guarda el promedio (2 decimales) y se recalcula con cada cambio.
-// Queda NULL cuando ya no hay votos.
-async function recalcularPuntaje(client, idReceta) {
-    const { rows } = await client.query(
-        `UPDATE receta
-            SET puntaje = (SELECT ROUND(AVG(valor)::numeric, 2)::double precision
-                             FROM puntuacion WHERE id_receta = $1)
-          WHERE id_receta = $1
-      RETURNING puntaje,
-                (SELECT COUNT(*)::int FROM puntuacion WHERE id_receta = $1) AS total_votos`,
-        [idReceta]
-    );
-    return rows[0];
-}
-
 export const puntuarReceta = async (req, res) => {
     const idReceta = validarId(req.params.id);
     const valor = (req.body ?? {}).valor;
+    
     if (!Number.isInteger(valor) || valor < 1 || valor > 5) {
         throw new HttpError(400, 'La puntuación debe ser un número entero del 1 al 5');
     }
 
-    const resultado = await conTransaccion(async (client) => {
-        // Bloquear la receta serializa los votos simultáneos y evita promedios desactualizados.
-        const { rows } = await client.query(
-            'SELECT id_usuario, estado_receta FROM receta WHERE id_receta = $1 FOR UPDATE',
-            [idReceta]
-        );
-        const receta = rows[0];
-        if (!receta || receta.estado_receta !== 'PUBLICADA') {
-            throw new HttpError(404, 'Receta no encontrada');
-        }
-        if (receta.id_usuario === req.auth.id) {
-            throw new HttpError(403, 'No puedes puntuar tu propia receta');
+    try {
+        // 1. Verificamos si la receta existe en nuestra tabla local
+        const { rows } = await pool.query('SELECT id_receta FROM receta WHERE id_receta = $1', [idReceta]);
+        
+        if (rows.length > 0) {
+            // ES UNA RECETA LOCAL: Usamos la tabla puntuacion normal
+            await pool.query(
+                `INSERT INTO puntuacion (id_usuario, id_receta, valor)
+                 VALUES ($1, $2, $3)
+                 ON CONFLICT (id_usuario, id_receta)
+                 DO UPDATE SET valor = EXCLUDED.valor, fecha = now()`,
+                [req.auth.id, idReceta, valor]
+            );
+        } else {
+            // ES UNA RECETA DE SPOONACULAR: Usamos la tabla externa
+            await pool.query(
+                `INSERT INTO puntuacion_externa (id_usuario, receta_id, valor)
+                 VALUES ($1, $2, $3)
+                 ON CONFLICT (id_usuario, receta_id)
+                 DO UPDATE SET valor = EXCLUDED.valor`,
+                [req.auth.id, idReceta, valor]
+            );
         }
 
-        await client.query(
-            `INSERT INTO puntuacion (id_usuario, id_receta, valor)
-             VALUES ($1, $2, $3)
-             ON CONFLICT (id_usuario, id_receta)
-             DO UPDATE SET valor = EXCLUDED.valor, fecha = now()`,
-            [req.auth.id, idReceta, valor]
-        );
-        return recalcularPuntaje(client, idReceta);
-    });
-
-    res.json({ mensaje: 'Puntuación registrada', mi_puntuacion: valor, ...resultado });
+        res.json({ mensaje: 'Puntuación registrada', mi_puntuacion: valor });
+    } catch (error) {
+        console.error("Error al puntuar:", error);
+        throw new HttpError(500, 'No se pudo guardar la puntuación');
+    }
 };
 
 export const eliminarPuntuacion = async (req, res) => {
     const idReceta = validarId(req.params.id);
 
-    const resultado = await conTransaccion(async (client) => {
-        await client.query('SELECT 1 FROM receta WHERE id_receta = $1 FOR UPDATE', [idReceta]);
-        const { rowCount } = await client.query(
+    try {
+        // Intentamos borrar de la local primero
+        const { rowCount } = await pool.query(
             'DELETE FROM puntuacion WHERE id_usuario = $1 AND id_receta = $2',
             [req.auth.id, idReceta]
         );
-        if (!rowCount) throw new HttpError(404, 'No has puntuado esta receta');
-        return recalcularPuntaje(client, idReceta);
-    });
 
-    res.json({ mensaje: 'Puntuación eliminada', mi_puntuacion: null, ...resultado });
+        // Si no se borró nada, intentamos en la externa
+        if (rowCount === 0) {
+            await pool.query(
+                'DELETE FROM puntuacion_externa WHERE id_usuario = $1 AND receta_id = $2',
+                [req.auth.id, idReceta]
+            );
+        }
+
+        res.json({ mensaje: 'Puntuación eliminada', mi_puntuacion: null });
+    } catch (error) {
+        console.error("Error al eliminar puntuación:", error);
+        throw new HttpError(500, 'No se pudo eliminar la puntuación');
+    }
 };

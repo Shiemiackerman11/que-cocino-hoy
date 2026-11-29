@@ -17,7 +17,7 @@ async function pedir(ruta, { metodo = 'GET', cuerpo, signal } = {}) {
       headers: {
         ...(cuerpo ? { 'Content-Type': 'application/json' } : {}),
       },
-      credentials: 'include', // El navegador adjunta la cookie HttpOnly
+      credentials: 'include', // Permite enviar y recibir la cookie HttpOnly
       body: cuerpo ? JSON.stringify(cuerpo) : undefined,
     });
   } catch (error) {
@@ -63,8 +63,16 @@ export const obtenerRecetasPorCategoria = (categoriaId, opciones = {}) =>
 
 export const obtenerReceta = (id) => pedir(`/spoonacular/recetas/${encodeURIComponent(id)}`);
 
+// ---------- Favoritos ----------
 export const obtenerFavoritos = () => pedir('/favoritos');
 export const agregarFavorito = (id) =>
   pedir('/favoritos', { metodo: 'POST', cuerpo: { spoonacular_id: Number(id) } });
 export const quitarFavorito = (id) =>
   pedir(`/favoritos/${encodeURIComponent(id)}`, { metodo: 'DELETE' });
+
+// ---------- Puntuaciones (Estrellas) ----------
+export const puntuarReceta = (id, valor) =>
+  pedir(`/recetas/${encodeURIComponent(id)}/puntuacion`, { metodo: 'POST', cuerpo: { valor } });
+
+export const eliminarPuntuacion = (id) =>
+  pedir(`/recetas/${encodeURIComponent(id)}/puntuacion`, { metodo: 'DELETE' });
