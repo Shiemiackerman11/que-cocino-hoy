@@ -1,0 +1,265 @@
+-- =====================================================
+-- BASE DE DATOS: ¿QUÉ COCINO HOY?
+-- PostgreSQL
+-- Basado en mermaid-diagram_M-R_Verificacion_usuario.md
+-- Estructura de referencia: db-que-cocino-hoy.txt
+-- =====================================================
+
+
+-- =========================================
+-- 1. TIPO ENUM PARA EL ESTADO DE LAS CUENTAS
+-- =========================================
+CREATE TYPE estado_cuenta AS ENUM (
+    'PENDIENTE',
+    'ACTIVO',
+    'SUSPENDIDO',
+    'DESACTIVADO'
+);
+
+
+-- =========================================
+-- 2. TABLA ADMINISTRADOR
+-- =========================================
+CREATE TABLE administrador (
+    id_admin INTEGER GENERATED ALWAYS AS IDENTITY,
+    nom_pla VARCHAR(100) NOT NULL,
+    prim_ap VARCHAR(100) NOT NULL,
+    sec_ap VARCHAR(100) DEFAULT '---',
+    correo VARCHAR(255) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    estado_cuenta estado_cuenta NOT NULL DEFAULT 'PENDIENTE',
+    correo_verificado_en TIMESTAMPTZ,
+
+    CONSTRAINT pk_administrador
+        PRIMARY KEY (id_admin)
+);
+
+
+-- =========================================
+-- 3. TABLA USUARIO
+-- =========================================
+CREATE TABLE usuario (
+    id_usuario INTEGER GENERATED ALWAYS AS IDENTITY,
+    nom_pla VARCHAR(100) NOT NULL,
+    prim_ap VARCHAR(100) NOT NULL,
+    sec_ap VARCHAR(100) DEFAULT '---',
+    correo VARCHAR(255) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    estado_cuenta estado_cuenta NOT NULL DEFAULT 'PENDIENTE',
+    correo_verificado_en TIMESTAMPTZ,
+    id_admin INTEGER NOT NULL,
+
+    CONSTRAINT pk_usuario
+        PRIMARY KEY (id_usuario),
+
+    CONSTRAINT fk_usuario_administrador
+        FOREIGN KEY (id_admin)
+        REFERENCES administrador (id_admin)
+        ON DELETE RESTRICT
+);
+
+
+-- =========================================
+-- 3.1. TABLA VERIFICACION_USUARIO
+-- =========================================
+CREATE TABLE verificacion_usuario (
+    id_verificacion BIGINT GENERATED ALWAYS AS IDENTITY,
+    token_hash VARCHAR(255) NOT NULL UNIQUE,
+    fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    fecha_expiracion TIMESTAMPTZ NOT NULL,
+    fecha_utilizacion TIMESTAMPTZ,
+    fecha_invalidacion TIMESTAMPTZ,
+    id_usuario INTEGER NOT NULL,
+
+    CONSTRAINT pk_verificacion_usuario
+        PRIMARY KEY (id_verificacion),
+
+    CONSTRAINT fk_verificacion_usuario_usuario
+        FOREIGN KEY (id_usuario)
+        REFERENCES usuario (id_usuario)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT chk_verificacion_usuario_expiracion
+        CHECK (fecha_expiracion > fecha_creacion),
+
+    CONSTRAINT chk_verificacion_usuario_estado_token
+        CHECK (
+            fecha_utilizacion IS NULL
+            OR fecha_invalidacion IS NULL
+        )
+);
+
+
+-- =========================================
+-- 3.2. INDICE PARA UN SOLO TOKEN PENDIENTE
+--      POR USUARIO
+-- =========================================
+CREATE UNIQUE INDEX uq_verificacion_usuario_pendiente
+    ON verificacion_usuario (id_usuario)
+    WHERE fecha_utilizacion IS NULL
+      AND fecha_invalidacion IS NULL;
+
+
+-- =========================================
+-- 4. TABLA VERIFICACION_ADMINISTRADOR
+-- =========================================
+CREATE TABLE verificacion_administrador (
+    id_verificacion BIGINT GENERATED ALWAYS AS IDENTITY,
+    token_hash VARCHAR(255) NOT NULL UNIQUE,
+    fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    fecha_expiracion TIMESTAMPTZ NOT NULL,
+    fecha_utilizacion TIMESTAMPTZ,
+    fecha_invalidacion TIMESTAMPTZ,
+    id_admin INTEGER NOT NULL,
+
+    CONSTRAINT pk_verificacion_administrador
+        PRIMARY KEY (id_verificacion),
+
+    CONSTRAINT fk_verificacion_administrador_administrador
+        FOREIGN KEY (id_admin)
+        REFERENCES administrador (id_admin)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT chk_verificacion_administrador_expiracion
+        CHECK (fecha_expiracion > fecha_creacion),
+
+    CONSTRAINT chk_verificacion_administrador_estado_token
+        CHECK (
+            fecha_utilizacion IS NULL
+            OR fecha_invalidacion IS NULL
+        )
+);
+
+
+-- =========================================
+-- 4.1. INDICE PARA UN SOLO TOKEN PENDIENTE
+--      POR ADMINISTRADOR
+-- =========================================
+CREATE UNIQUE INDEX uq_verificacion_administrador_pendiente
+    ON verificacion_administrador (id_admin)
+    WHERE fecha_utilizacion IS NULL
+      AND fecha_invalidacion IS NULL;
+
+
+-- =========================================
+-- 5. TABLA RECETA
+-- =========================================
+CREATE TABLE receta (
+    id_receta INTEGER GENERATED ALWAYS AS IDENTITY,
+    nom_receta VARCHAR(150) NOT NULL,
+    ingredientes TEXT NOT NULL,
+    pasos TEXT NOT NULL,
+    foto VARCHAR(150),
+    puntaje DOUBLE PRECISION,
+    id_usuario INTEGER NOT NULL,
+    id_admin INTEGER NOT NULL,
+
+    CONSTRAINT pk_receta
+        PRIMARY KEY (id_receta),
+
+    CONSTRAINT fk_receta_usuario
+        FOREIGN KEY (id_usuario)
+        REFERENCES usuario (id_usuario)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_receta_administrador
+        FOREIGN KEY (id_admin)
+        REFERENCES administrador (id_admin)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT chk_receta_puntaje
+        CHECK (puntaje IS NULL OR puntaje BETWEEN 0 AND 5)
+);
+
+
+-- =========================================
+-- 6. TABLA CATEGORIA
+-- =========================================
+CREATE TABLE categoria (
+    id_categoria INTEGER GENERATED ALWAYS AS IDENTITY,
+    nom_categoria VARCHAR(100) NOT NULL UNIQUE,
+
+    CONSTRAINT pk_categoria
+        PRIMARY KEY (id_categoria)
+);
+
+
+-- =========================================
+-- 7. TABLA CLASIFICA
+-- =========================================
+CREATE TABLE clasifica (
+    id_receta INTEGER NOT NULL,
+    id_categoria INTEGER NOT NULL,
+
+    CONSTRAINT pk_clasifica
+        PRIMARY KEY (id_receta, id_categoria),
+
+    CONSTRAINT fk_clasifica_receta
+        FOREIGN KEY (id_receta)
+        REFERENCES receta (id_receta)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_clasifica_categoria
+        FOREIGN KEY (id_categoria)
+        REFERENCES categoria (id_categoria)
+        ON DELETE CASCADE
+);
+
+
+-- =====================================================
+-- FIN DEL SCRIPT
+-- =====================================================
+
+
+-- =====================================================
+-- NOTAS DE IMPLEMENTACION (NO SON RESTRICCIONES AUTOMATICAS)
+-- =====================================================
+-- 1. password_hash debe contener un hash generado en el backend
+--    mediante Argon2id o bcrypt; nunca almacenar la contraseña
+--    en texto plano.
+--
+-- 2. token_hash debe ser el hash de un token aleatorio seguro.
+--    El token original se envía por correo y no se almacena.
+--
+-- 3. Al generar un token nuevo, el backend debe invalidar el
+--    token pendiente anterior dentro de una transacción.
+--
+-- 4. Al validar, el backend debe comprobar:
+--      - que el token exista;
+--      - que fecha_expiracion > CURRENT_TIMESTAMP;
+--      - que fecha_utilizacion IS NULL;
+--      - que fecha_invalidacion IS NULL.
+--
+-- 5. La confirmación debe actualizar correo_verificado_en,
+--    estado_cuenta = 'ACTIVO' y fecha_utilizacion dentro de
+--    una misma transacción.
+--
+-- 6. Los índices parciales impiden más de un token no utilizado
+--    ni invalidado por cuenta. Al reenviar, invalida el anterior,
+--    incluso si ya expiró, antes de insertar el nuevo.
+--
+-- 7. ON DELETE RESTRICT en las tablas de verificación conserva
+--    el historial e impide borrar una cuenta con verificaciones.
+--    Para bajas de cuentas, considera desactivarlas en lugar de
+--    eliminarlas físicamente.
+-- =====================================================
+-- =========================================
+-- 8. TABLA CLASIFICA
+-- =========================================
+CREATE TABLE clasifica (
+    id_receta INTEGER NOT NULL,
+    id_categoria INTEGER NOT NULL,
+
+    CONSTRAINT pk_clasifica
+        PRIMARY KEY (id_receta, id_categoria),
+
+    CONSTRAINT fk_clasifica_receta
+        FOREIGN KEY (id_receta)
+        REFERENCES receta (id_receta)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_clasifica_categoria
+        FOREIGN KEY (id_categoria)
+        REFERENCES categoria (id_categoria)
+        ON DELETE CASCADE
+);
