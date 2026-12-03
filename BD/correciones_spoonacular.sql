@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Script SQL con correcciones y extensiones para la integración con la API de Spoonacular.
+ * Modifica tipos de datos de recetas, elimina obligatoriedad de autores locales y crea la tabla de puntuaciones externas.
+ */
+
 -- =====================================================
 -- CORRECCIONES PARA INTEGRACIÓN CON SPOONACULAR
 -- Ejecutar en la base de datos que_cocino_hoy

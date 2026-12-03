@@ -1,19 +1,32 @@
+/**
+ * @fileoverview Controlador para la gestión y moderación de usuarios y recetas por parte de los administradores.
+ * Proporciona resúmenes estadísticos, listados paginados, moderación de estados y validación de contenidos.
+ */
+
 import { pool } from '../../db.js';
 import { HttpError } from '../utils/httpError.js';
 import { escapeLike, paginacion, validarId } from '../utils/validators.js';
 import { CAMPOS_LISTA, FROM_RECETA, consultarReceta } from '../models/receta.model.js';
 
+/** Estados válidos para las cuentas de usuario. */
 const ESTADOS_CUENTA = ['PENDIENTE', 'ACTIVO', 'SUSPENDIDO', 'DESACTIVADO'];
+/** Estados válidos para la moderación de recetas. */
 const ESTADOS_RECETA = ['PENDIENTE', 'PUBLICADA', 'RECHAZADA'];
 
 // Clave: estado destino. Valor: estados desde los que se permite llegar a él.
 // (Nadie vuelve a PENDIENTE; PENDIENTE -> ACTIVO equivale a "aprobar".)
+/** Mapa de transiciones permitidas entre estados de cuenta de usuario. */
 const TRANSICIONES = {
     ACTIVO: ['PENDIENTE', 'SUSPENDIDO', 'DESACTIVADO'],
     SUSPENDIDO: ['ACTIVO'],
     DESACTIVADO: ['PENDIENTE', 'ACTIVO', 'SUSPENDIDO'],
 };
 
+/**
+ * Obtiene un resumen estadístico general para el panel de administración.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const resumen = async (req, res) => {
     const { rows } = await pool.query(
         `SELECT
@@ -28,6 +41,11 @@ export const resumen = async (req, res) => {
 };
 
 // ---------- Usuarios ----------
+/**
+ * Lista y filtra los usuarios registrados en el sistema con soporte de paginación y búsqueda.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const listarUsuarios = async (req, res) => {
     const condiciones = [];
     const params = [];
@@ -69,6 +87,11 @@ export const listarUsuarios = async (req, res) => {
     });
 };
 
+/**
+ * Modifica el estado de una cuenta de usuario aplicando reglas de transición.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const cambiarEstadoUsuario = async (req, res) => {
     const id = validarId(req.params.id);
     const destino = (req.body ?? {}).estado;
@@ -101,6 +124,11 @@ export const cambiarEstadoUsuario = async (req, res) => {
 };
 
 // ---------- Moderación de recetas ----------
+/**
+ * Lista las recetas pendientes o en proceso de moderación en la cola de revisión.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const listarRecetasModeracion = async (req, res) => {
     const estado = req.query.estado ?? 'PENDIENTE';
     const params = [];
@@ -130,6 +158,11 @@ export const listarRecetasModeracion = async (req, res) => {
     });
 };
 
+/**
+ * Valida, aprueba (publica) o rechaza una receta enviada por los usuarios.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const validarReceta = async (req, res) => {
     const id = validarId(req.params.id);
     const estado = (req.body ?? {}).estado;

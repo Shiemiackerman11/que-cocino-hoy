@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Controlador para la gestión de recetas favoritas de la API externa (Spoonacular) por parte de los usuarios.
+ * Permite listar, agregar y eliminar recetas favoritas.
+ */
+
 import { pool } from '../../db.js';
 import { HttpError } from '../utils/httpError.js';
 import { validarId } from '../utils/validators.js';
@@ -5,8 +10,14 @@ import {
     aRecetaLista, obtenerRecetaSpoonacular, obtenerRecetasSpoonacular,
 } from '../services/spoonacular.service.js';
 
+/** Límite máximo de recetas favoritas devueltas en el listado. */
 const MAX_FAVORITOS_LISTADOS = 100;
 
+/**
+ * Cuenta el total de recetas favoritas almacenadas por un usuario.
+ * @param {number} idUsuario - ID del usuario.
+ * @returns {Promise<number>} Cantidad total de favoritos.
+ */
 const contarFavoritos = async (idUsuario) => {
     const { rows } = await pool.query(
         'SELECT COUNT(*)::int AS total FROM favorito_api WHERE id_usuario = $1',
@@ -15,6 +26,11 @@ const contarFavoritos = async (idUsuario) => {
     return rows[0].total;
 };
 
+/**
+ * Lista las recetas favoritas del usuario autenticado enriqueciéndolas con datos actuales de Spoonacular.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const listarFavoritos = async (req, res) => {
     const [lista, total] = await Promise.all([
         pool.query(
@@ -55,6 +71,11 @@ export const listarFavoritos = async (req, res) => {
     res.json({ total, datos });
 };
 
+/**
+ * Agrega una receta de Spoonacular a la lista de favoritos del usuario.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const agregarFavorito = async (req, res) => {
     const idReceta = validarId((req.body ?? {}).spoonacular_id, 'El id de la receta');
     const receta = await obtenerRecetaSpoonacular(idReceta);
@@ -69,6 +90,11 @@ export const agregarFavorito = async (req, res) => {
     res.status(201).json({ favorita: true, total: await contarFavoritos(req.auth.id) });
 };
 
+/**
+ * Elimina una receta de Spoonacular de la lista de favoritos del usuario.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const quitarFavorito = async (req, res) => {
     const idReceta = validarId(req.params.id, 'El id de la receta');
     await pool.query(

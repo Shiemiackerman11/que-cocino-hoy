@@ -1,11 +1,22 @@
+/**
+ * @fileoverview Controlador para la gestión de cuentas de usuario y perfil personal.
+ * Permite consultar perfiles, actualizar datos personales, cambiar contraseña y desactivar cuentas.
+ */
+
 import bcrypt from 'bcrypt';
 import { pool } from '../../db.js';
 import { ROLES } from '../utils/roles.js';
 import { HttpError } from '../utils/httpError.js';
 import { validarPassword, validarTexto } from '../utils/validators.js';
 
+/** Columnas públicas de la cuenta retornadas en las consultas de perfil. */
 const COLUMNAS_PUBLICAS = 'nom_pla, prim_ap, sec_ap, correo, estado_cuenta, correo_verificado_en';
 
+/**
+ * Obtiene los datos del perfil de la cuenta autenticada actual.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const obtenerPerfil = async (req, res) => {
     const { tabla, id } = ROLES[req.auth.rol];
     const { rows } = await pool.query(
@@ -16,6 +27,11 @@ export const obtenerPerfil = async (req, res) => {
     res.json({ rol: req.auth.rol, ...rows[0] });
 };
 
+/**
+ * Actualiza la información del perfil del usuario autenticado.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const actualizarPerfil = async (req, res) => {
     const body = req.body ?? {};
     const { tabla, id } = ROLES[req.auth.rol];
@@ -46,6 +62,12 @@ export const actualizarPerfil = async (req, res) => {
     res.json({ mensaje: 'Perfil actualizado', cuenta: actualizado.rows[0] });
 };
 
+/**
+ * Valida que la contraseña actual proporcionada por el usuario sea correcta.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {string} passwordActual - Contraseña actual en texto plano.
+ * @throws {HttpError} Si la contraseña es inválida o no coincide.
+ */
 async function exigirPasswordActual(req, passwordActual) {
     const { tabla, id } = ROLES[req.auth.rol];
     if (typeof passwordActual !== 'string' || !passwordActual) {
@@ -57,6 +79,11 @@ async function exigirPasswordActual(req, passwordActual) {
     }
 }
 
+/**
+ * Cambia la contraseña de acceso del usuario autenticado.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const cambiarPassword = async (req, res) => {
     const { password_actual, password_nueva } = req.body ?? {};
     const { tabla, id } = ROLES[req.auth.rol];
@@ -70,6 +97,11 @@ export const cambiarPassword = async (req, res) => {
 };
 
 // Solo usuarios: el usuario puede dar de baja su propia cuenta.
+/**
+ * Desactiva la cuenta del usuario actual tras validar su contraseña.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const desactivarCuenta = async (req, res) => {
     await exigirPasswordActual(req, (req.body ?? {}).password);
     await pool.query(

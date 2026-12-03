@@ -1,10 +1,27 @@
+/**
+ * @fileoverview Middlewares para el manejo centralizado de errores HTTP y rutas no encontradas.
+ * Captura excepciones operacionales, errores de sintaxis JSON, límites de tamaño y códigos de error SQL de PostgreSQL.
+ */
+
 import { HttpError } from '../utils/httpError.js';
 
+/**
+ * Middleware para manejar solicitudes a rutas no encontradas (404).
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const notFound = (req, res) => {
     res.status(404).json({ error: 'Ruta no encontrada' });
 };
 
 // Express 5 envía aquí los errores (también los de funciones async).
+/**
+ * Middleware global de manejo y formateo de errores para la aplicación Express.
+ * @param {Error} err - Objeto de error capturado.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ * @param {import('express').NextFunction} next - Función next de Express.
+ */
 // eslint-disable-next-line no-unused-vars
 export const errorHandler = (err, req, res, next) => {
     if (err instanceof HttpError) {

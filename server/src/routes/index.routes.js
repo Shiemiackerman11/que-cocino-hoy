@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Enrutador principal de la API REST que agrupa todos los submódulos de rutas.
+ */
+
 import express from "express";
 import authRoutes from './auth.routes.js';
 import cuentaRoutes from './cuenta.routes.js';
@@ -9,8 +13,10 @@ import favoritoRoutes from './favorito.routes.js';
 
 const router = express.Router();
 
+/** GET /api/health - Endpoint de verificación de estado del servidor. */
 router.get('/health', (req, res) => res.json({ ok: true }));
 
+/** Montaje de submódulos de rutas */
 router.use('/auth', authRoutes);
 router.use('/cuenta', cuentaRoutes);
 router.use('/categorias', categoriaRoutes);

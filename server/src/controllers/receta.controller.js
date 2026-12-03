@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Controlador para la gestión y consulta de recetas locales creadas por los usuarios.
+ * Maneja el catálogo público, sugerencias aleatorias, creación, actualización y eliminación de recetas.
+ */
+
 import { pool } from '../../db.js';
 import { HttpError } from '../utils/httpError.js';
 import { conTransaccion } from '../utils/transaccion.js';
@@ -6,6 +11,7 @@ import {
 } from '../utils/validators.js';
 import { CAMPOS_LISTA, FROM_RECETA, consultarReceta } from '../models/receta.model.js';
 
+/** Mapeo de criterios de ordenamiento para el catálogo de recetas. */
 const ORDENES = {
     recientes: 'r.fecha_subida DESC, r.id_receta DESC',
     puntaje: 'r.puntaje DESC NULLS LAST, r.fecha_subida DESC, r.id_receta DESC',
@@ -14,6 +20,11 @@ const ORDENES = {
 
 // ---------- Utilidades ----------
 // Filtros del catálogo público: q, ingredientes (separados por coma, deben estar todos) y categoria.
+/**
+ * Construye las condiciones SQL y parámetros para filtrar el catálogo público de recetas.
+ * @param {Object} query - Parámetros de consulta HTTP.
+ * @returns {Object} Objeto con la cláusula WHERE y la lista de parámetros.
+ */
 function filtrosCatalogo(query) {
     const condiciones = [`r.estado_receta = 'PUBLICADA'`];
     const params = [];
@@ -45,6 +56,12 @@ function filtrosCatalogo(query) {
     return { where: condiciones.join(' AND '), params };
 }
 
+/**
+ * Valida y estructura los datos de una receta recibidos en el cuerpo de la petición.
+ * @param {Object} body - Cuerpo de la petición HTTP.
+ * @param {boolean} [parcial=false] - Indica si la validación es parcial (para actualizaciones).
+ * @returns {Object} Datos validados de la receta.
+ */
 function validarDatosReceta(body, parcial = false) {
     const datos = {};
     const presente = (campo) => body[campo] !== undefined;
@@ -68,6 +85,13 @@ function validarDatosReceta(body, parcial = false) {
     return datos;
 }
 
+/**
+ * Asigna o actualiza las categorías asociadas a una receta dentro de una transacción.
+ * @param {import('pg').PoolClient} client - Cliente de conexión transaccional.
+ * @param {number} idReceta - ID de la receta.
+ * @param {Array<number>} ids - Lista de IDs de categorías.
+ * @throws {HttpError} Si alguna categoría no existe.
+ */
 async function asignarCategorias(client, idReceta, ids) {
     await client.query('DELETE FROM clasifica WHERE id_receta = $1', [idReceta]);
     if (!ids.length) return;
@@ -86,6 +110,11 @@ async function asignarCategorias(client, idReceta, ids) {
 }
 
 // ---------- Catálogo público ----------
+/**
+ * Lista y pagina el catálogo público de recetas publicadas según filtros de búsqueda.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const listarRecetas = async (req, res) => {
     const { where, params } = filtrosCatalogo(req.query);
     const { pagina, limite, offset } = paginacion(req.query);
@@ -110,6 +139,11 @@ export const listarRecetas = async (req, res) => {
 };
 
 // "¿Qué cocino hoy?": una receta publicada al azar, con los mismos filtros del catálogo.
+/**
+ * Sugiere una receta publicada al azar aplicando los filtros del catálogo ("¿Qué cocino hoy?").
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const sugerirReceta = async (req, res) => {
     const { where, params } = filtrosCatalogo(req.query);
     const { rows } = await pool.query(
@@ -124,6 +158,11 @@ export const sugerirReceta = async (req, res) => {
     res.json(rows[0]);
 };
 
+/**
+ * Obtiene el detalle completo de una receta local específica por su ID.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const obtenerReceta = async (req, res) => {
     const id = validarId(req.params.id);
     const receta = await consultarReceta(id);
@@ -147,6 +186,11 @@ export const obtenerReceta = async (req, res) => {
 };
 
 // ---------- Recetas del usuario ----------
+/**
+ * Lista las recetas creadas por el usuario autenticado actual.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const listarMisRecetas = async (req, res) => {
     const estados = ['PENDIENTE', 'PUBLICADA', 'RECHAZADA'];
     const params = [req.auth.id];
@@ -166,6 +210,11 @@ export const listarMisRecetas = async (req, res) => {
     res.json(rows);
 };
 
+/**
+ * Crea una nueva receta enviada por el usuario, dejándola en estado PENDIENTE para revisión.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const crearReceta = async (req, res) => {
     const datos = validarDatosReceta(req.body ?? {});
 
@@ -187,6 +236,11 @@ export const crearReceta = async (req, res) => {
 };
 
 // Cualquier edición devuelve la receta a PENDIENTE para que se vuelva a revisar.
+/**
+ * Actualiza una receta existente del usuario; cualquier cambio la devuelve a estado PENDIENTE.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const actualizarReceta = async (req, res) => {
     const id = validarId(req.params.id);
     const cambios = validarDatosReceta(req.body ?? {}, true);
@@ -224,6 +278,11 @@ export const actualizarReceta = async (req, res) => {
 
 // El autor borra la suya; un administrador puede borrar cualquiera.
 // Las filas de "clasifica" y "puntuacion" se eliminan en cascada.
+/**
+ * Elimina una receta (el autor puede borrar la suya, el administrador cualquiera).
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const eliminarReceta = async (req, res) => {
     const id = validarId(req.params.id);
     const esAdmin = req.auth.rol === 'admin';

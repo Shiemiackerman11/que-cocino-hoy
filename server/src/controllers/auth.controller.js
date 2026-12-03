@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Controlador de autenticación, registro y verificación de cuentas (usuarios y administradores).
+ * Gestiona la emisión de tokens JWT, cookies seguras, hashing de contraseñas y flujos de correo electrónico.
+ */
+
 import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { pool } from '../../db.js';
@@ -11,15 +16,28 @@ import { imprimirEnlaceVerificacion } from '../utils/enlaceVerificacion.js';
 import { validarCorreo, validarFechaNacimiento, validarPassword, validarTexto } from '../utils/validators.js';
 import { CLIENT_URL, TOKEN_VERIFICACION_HORAS, ADMIN_REGISTRATION_KEY } from '../config/env.js';
 
+/** Hash falso utilizado para prevenir ataques de temporización (timing attacks) durante el inicio de sesión. */
 const HASH_FALSO = bcrypt.hashSync('contraseña-de-relleno', 10);
 
 // ─── Helpers internos ────────────────────────────────────────────────────────
 
+/**
+ * Valida y retorna el rol especificado.
+ * @param {string} tipo - Tipo de rol ('usuario' o 'admin').
+ * @returns {string} Rol validado.
+ */
 const rolDesdeTipo = (tipo) => {
     if (!esRol(tipo)) throw new HttpError(400, "El tipo debe ser 'usuario' o 'admin'");
     return tipo;
 };
 
+/**
+ * Genera y almacena un nuevo token de verificación de correo para una cuenta.
+ * @param {import('pg').PoolClient} client - Cliente de conexión de base de datos dentro de una transacción.
+ * @param {string} rol - Rol de la cuenta ('usuario' o 'admin').
+ * @param {number} idCuenta - ID de la cuenta.
+ * @returns {Promise<string>} Token de verificación en texto plano.
+ */
 async function crearTokenVerificacion(client, rol, idCuenta) {
     const { id, tablaVerificacion } = ROLES[rol];
     await client.query(
@@ -38,11 +56,21 @@ async function crearTokenVerificacion(client, rol, idCuenta) {
     return token;
 }
 
+/**
+ * Muestra en consola el enlace de verificación de correo generado.
+ * @param {string} rol - Rol de la cuenta.
+ * @param {Object} cuenta - Objeto de cuenta con correo.
+ * @param {string} token - Token de verificación.
+ */
 function mostrarEnlaceVerificacion(rol, cuenta, token) {
     const enlace = `${CLIENT_URL}/verificar-correo?tipo=${rol}&token=${token}`;
     imprimirEnlaceVerificacion({ correo: cuenta.correo, enlace });
 }
 
+/**
+ * Valida la clave secreta requerida para registrar administradores.
+ * @param {string} clave - Clave provista en la solicitud.
+ */
 function verificarClaveAdmin(clave) {
     if (!ADMIN_REGISTRATION_KEY) {
         throw new HttpError(403, 'El registro de administradores está deshabilitado');
@@ -55,6 +83,11 @@ function verificarClaveAdmin(clave) {
 
 // ─── Registro ────────────────────────────────────────────────────────────────
 
+/**
+ * Fábrica de funciones para registrar nuevos usuarios o administradores.
+ * @param {string} rol - Rol a registrar ('usuario' o 'admin').
+ * @returns {Function} Controlador de Express para el registro.
+ */
 const registrar = (rol) => async (req, res) => {
     const body = req.body ?? {};
     if (rol === 'admin') verificarClaveAdmin(body.clave_registro);
@@ -97,11 +130,18 @@ const registrar = (rol) => async (req, res) => {
     });
 };
 
+/** Controlador para registro de usuarios estándar. */
 export const registrarUsuario = registrar('usuario');
+/** Controlador para registro de administradores. */
 export const registrarAdmin = registrar('admin');
 
 // ─── Verificación de correo ───────────────────────────────────────────────────
 
+/**
+ * Verifica la dirección de correo electrónico mediante un token válido.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const verificarCorreo = async (req, res) => {
     const { token, tipo } = req.body ?? {};
     const rol = rolDesdeTipo(tipo);
@@ -157,6 +197,11 @@ export const verificarCorreo = async (req, res) => {
     });
 };
 
+/**
+ * Reenvía el enlace de verificación de correo si la cuenta se encuentra pendiente.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const reenviarVerificacion = async (req, res) => {
     const { correo: correoBruto, tipo } = req.body ?? {};
     const rol = rolDesdeTipo(tipo);
@@ -165,7 +210,7 @@ export const reenviarVerificacion = async (req, res) => {
 
     const { rows } = await pool.query(
         `SELECT ${id} AS id, nom_pla, correo
-           FROM ${tabla}
+            FROM ${tabla}
           WHERE correo = $1 AND correo_verificado_en IS NULL AND estado_cuenta = 'PENDIENTE'`,
         [correo]
     );
@@ -180,6 +225,11 @@ export const reenviarVerificacion = async (req, res) => {
 
 // ─── Login ───────────────────────────────────────────────────────────────────
 
+/**
+ * Fábrica de funciones para el inicio de sesión de usuarios o administradores.
+ * @param {string} rol - Rol de la cuenta ('usuario' o 'admin').
+ * @returns {Function} Controlador de Express para el login.
+ */
 const iniciarSesion = (rol) => async (req, res) => {
     const body = req.body ?? {};
     const correo = validarCorreo(body.correo);
@@ -225,16 +275,28 @@ const iniciarSesion = (rol) => async (req, res) => {
     });
 };
 
+/** Controlador de inicio de sesión para usuarios estándar. */
 export const loginUsuario = iniciarSesion('usuario');
+/** Controlador de inicio de sesión para administradores. */
 export const loginAdmin = iniciarSesion('admin');
 
 // ─── Logout ──────────────────────────────────────────────────────────────────
 
+/**
+ * Cierra la sesión del usuario eliminando la cookie JWT.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const logoutUsuario = (req, res) => {
     res.clearCookie(JWT_COOKIE_NAME, JWT_COOKIE_OPTIONS);
     res.json({ mensaje: 'Sesión cerrada' });
 };
 
+/**
+ * Cierra la sesión del administrador eliminando la cookie JWT.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const logoutAdmin = (req, res) => {
     res.clearCookie(JWT_COOKIE_NAME, JWT_COOKIE_OPTIONS);
     res.json({ mensaje: 'Sesión de administrador cerrada' });
@@ -242,6 +304,11 @@ export const logoutAdmin = (req, res) => {
 
 // ─── Verificar sesión activa ──────────────────────────────────────────────────
 
+/**
+ * Verifica si la sesión actual del usuario o administrador es válida y activa.
+ * @param {string} rolEsperado - Rol requerido ('usuario' o 'admin').
+ * @returns {Function} Controlador de Express para verificar la sesión.
+ */
 export const verificarSesion = (rolEsperado) => async (req, res) => {
     if (req.auth.rol !== rolEsperado) {
         throw new HttpError(403, 'No tienes permiso para acceder a esta sesión');

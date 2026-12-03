@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Controlador para la integración y consumo de la API externa de recetas Spoonacular.
+ * Gestiona el listado de categorías externas, búsqueda de recetas por términos o ingredientes y consulta de detalles con estado de favoritos/puntuaciones.
+ */
+
 import { pool } from '../../db.js';
 import { HttpError } from '../utils/httpError.js';
 import { paginacion, validarId } from '../utils/validators.js';
@@ -8,10 +13,17 @@ import {
     aRecetaDetalle, aRecetaLista, buscarRecetas, contarRecetasCategoria, obtenerRecetaSpoonacular,
 } from '../services/spoonacular.service.js';
 
+/** Límite máximo de ingredientes permitidos en la búsqueda. */
 const MAX_INGREDIENTES = 10;
+/** Longitud máxima permitida para los términos de búsqueda de texto. */
 const MAX_LARGO_TERMINO = 100;
 
 // Si el conteo falla (cuota agotada, sin clave...) la categoría se muestra igual, sin número.
+/**
+ * Adjunta el conteo de recetas disponibles a una categoría de Spoonacular.
+ * @param {Object} categoria - Objeto de categoría.
+ * @returns {Promise<Object>} Categoría con su propiedad de cantidad agregada.
+ */
 async function conCantidad(categoria) {
     let cantidad = null;
     try {
@@ -23,10 +35,20 @@ async function conCantidad(categoria) {
 }
 
 // ---------- Categorías ----------
+/**
+ * Lista todas las categorías disponibles con su conteo de recetas de Spoonacular.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const listarCategorias = async (req, res) => {
     res.json(await Promise.all(categoriasOrdenadas().map(conCantidad)));
 };
 
+/**
+ * Obtiene una categoría específica de Spoonacular junto con su conteo de recetas.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const obtenerCategoria = async (req, res) => {
     const categoria = buscarCategoria(String(req.params.id));
     if (!categoria) throw new HttpError(404, 'Categoría no encontrada');
@@ -34,6 +56,12 @@ export const obtenerCategoria = async (req, res) => {
 };
 
 // ---------- Recetas ----------
+/**
+ * Valida y sanitiza un término de texto opcional para búsquedas en Spoonacular.
+ * @param {*} valor - Valor recibido.
+ * @param {string} campo - Nombre del campo para mensajes de error.
+ * @returns {string} Texto sanitizado.
+ */
 function textoOpcional(valor, campo) {
     if (typeof valor !== 'string' || !valor.trim()) return '';
     const texto = valor.trim();
@@ -43,6 +71,11 @@ function textoOpcional(valor, campo) {
     return texto;
 }
 
+/**
+ * Procesa y valida una lista de ingredientes separados por comas.
+ * @param {*} valor - Valor recibido.
+ * @returns {Array<string>} Lista de ingredientes limpios.
+ */
 function listaIngredientes(valor) {
     if (typeof valor !== 'string') return [];
     return valor
@@ -54,6 +87,11 @@ function listaIngredientes(valor) {
 }
 
 // GET /api/spoonacular/recetas?q=&ingredientes=a,b&categoria=postres&pagina=1&limite=12
+/**
+ * Busca y lista recetas en la API de Spoonacular según texto, ingredientes o categoría.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const listarRecetas = async (req, res) => {
     const q = textoOpcional(req.query.q, 'La búsqueda');
     const ingredientes = listaIngredientes(req.query.ingredientes);
@@ -77,6 +115,11 @@ export const listarRecetas = async (req, res) => {
 };
 
 // GET /api/spoonacular/recetas/:id  (con sesión de usuario también indica si es favorita)
+/**
+ * Obtiene el detalle completo de una receta de Spoonacular y verifica si el usuario la marcó como favorita o puntuó.
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const obtenerReceta = async (req, res) => {
     const id = validarId(req.params.id);
     const receta = aRecetaDetalle(await obtenerRecetaSpoonacular(id));

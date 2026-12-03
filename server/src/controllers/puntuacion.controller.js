@@ -1,8 +1,18 @@
+/**
+ * @fileoverview Controlador para la gestión de valoraciones y puntuaciones (estrellas) de recetas locales y externas.
+ * Permite registrar, actualizar y eliminar puntuaciones otorgadas por los usuarios.
+ */
+
 import { pool } from '../../db.js';
 import { HttpError } from '../utils/httpError.js';
 import { conTransaccion } from '../utils/transaccion.js';
 import { validarId } from '../utils/validators.js';
 
+/**
+ * Registra o actualiza la puntuación de una receta (local o externa de Spoonacular).
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const puntuarReceta = async (req, res) => {
     const idReceta = validarId(req.params.id);
     const valor = (req.body ?? {}).valor;
@@ -42,6 +52,11 @@ export const puntuarReceta = async (req, res) => {
     }
 };
 
+/**
+ * Elimina la puntuación otorgada por el usuario a una receta (local o externa).
+ * @param {import('express').Request} req - Objeto de petición HTTP.
+ * @param {import('express').Response} res - Objeto de respuesta HTTP.
+ */
 export const eliminarPuntuacion = async (req, res) => {
     const idReceta = validarId(req.params.id);
 

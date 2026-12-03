@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Componente principal de enrutamiento y estructura de la aplicación frontend (React Router).
+ * Define las rutas públicas, de usuario y el panel de administración protegido.
+ */
+
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 
@@ -19,6 +24,10 @@ import AdminGuard from './components/AdminGuard';
 
 import './styles/global.css';
 
+/**
+ * Componente auxiliar que desplaza la ventana al inicio de la página al cambiar de ruta.
+ * @returns {null} No renderiza elementos visuales.
+ */
 function ScrollArriba() {
     const { pathname } = useLocation();
     useEffect(() => {
@@ -27,6 +36,10 @@ function ScrollArriba() {
     return null;
 }
 
+/**
+ * Componente raíz de la aplicación que configura el enrutador y las vistas.
+ * @returns {JSX.Element} Estructura de navegación de la aplicación.
+ */
 export default function App() {
     return (
         <BrowserRouter>
